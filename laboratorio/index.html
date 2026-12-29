@@ -1,0 +1,62 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAETRIX · Laboratório de gestão</title>
+<style>
+*{box-sizing:border-box}body{background:#09182c;color:#f5f4ed;font:17px/1.55 system-ui;margin:0}main{width:min(920px,92%);margin:32px auto}header,.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #42526a;padding-bottom:20px}a,small{color:#ffce85}small{letter-spacing:.12em;font-weight:bold}h1,h2{font:normal clamp(32px,6vw,58px)/1.15 Georgia;margin:28px 0 14px}h2{font-size:29px;margin:0}section{padding:clamp(16px,3vw,30px);background:#142b46;border-radius:18px;margin:20px 0}select,button{border:1px solid #788ba0;padding:11px 15px;background:#12273e;color:white;border-radius:10px;font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffce85;color:#102340}article{flex:1 1 175px;background:#f8f3e8;color:#152840;padding:16px;border-radius:12px}strong{display:block;font-size:26px}progress{width:100%;accent-color:#ffce85}#resultado{color:#ffce85}footer{font-size:15px}p{max-width:68ch}
+</style>
+<main><header><small>CAETRIX / LAB</small><a href="../">Portfólio de Edjane ↗</a></header>
+<h1>Quanto sobrou dos atendimentos?</h1>
+<p>Explore dois dias de um salão fictício. O saldo desconta apenas os materiais usados, sem aluguel, impostos ou outras despesas fixas.</p>
+<section><div class="row"><h2>Finance Beauty</h2><label>Período <select id="dia"><option value="">Dois dias</option><option value="2026-12-28">28/12/2026</option><option value="2026-12-29">29/12/2026</option></select></label></div>
+<p id="resumo"></p><div class="row" aria-live="polite"><article>Receita<strong id="receita"></strong></article><article>Materiais<strong id="custos"></strong></article><article>Saldo direto<strong id="saldo"></strong></article></div>
+<p id="kits"></p><progress aria-label="Kits restantes" max="7" value="7"></progress>
+<p><a href="atendimentos.csv">Baixar dados fictícios em CSV</a></p></section>
+<section><small>CAETRIX EDU</small><h2>Teste sua leitura dos dados</h2><p id="pergunta"></p><div id="opcoes" class="row"></div><p role="status" id="resultado"></p><button id="proxima" hidden>Próxima questão</button></section>
+<footer><a href="https://github.com/EDJANE-dev/edjane-dev.github.io/tree/main/laboratorio">Código Python, SQL e testes ↗</a></footer></main>
+<script>
+const el=id=>document.getElementById(id)
+const moeda=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+async function iniciar(){
+ const resposta=await fetch('atendimentos.csv')
+ if(!resposta.ok)throw Error()
+ const dados=(await resposta.text()).trim().split(/\r?\n/).slice(1).map(l=>l.split(';'))
+ function atualizar(){
+  const dia=el('dia').value
+  const linhas=dados.filter(l=>!dia||l[1]===dia)
+  const soma=i=>linhas.reduce((s,l)=>s+Number(l[i]),0)
+  const kits=7-dados.filter(l=>!dia||l[1]<=dia).length
+  el('resumo').textContent=linhas.length===1?'1 atendimento':linhas.length+' atendimentos'
+  el('receita').textContent=moeda(soma(3))
+  el('custos').textContent=moeda(soma(4))
+  el('saldo').textContent=moeda(soma(3)-soma(4))
+  el('kits').textContent='Estoque ao fim do período · '+kits+' de 7 kits restantes. '+(kits<5?'Repor material.':'Sem alerta de reposição.')
+  document.querySelector('progress').value=kits
+ }
+ el('dia').onchange=atualizar
+ atualizar()
+}
+iniciar().catch(()=>el('resumo').textContent='Não foi possível carregar o CSV. Recarregue a página.')
+const banco=[
+ ['Em 28/12, a receita foi R$ 100 e os materiais custaram R$ 18,60. Qual foi o saldo direto?',['R$ 81,40','R$ 100,00','R$ 118,60'],0,'100 menos 18,60 resulta em 81,40.'],
+ ['O alerta dispara abaixo de 5 kits. Qual quantidade exige reposição?',['6 kits','5 kits','4 kits'],2,'A condição é estrita. Cinco ainda está no limite.'],
+ ['Um atendimento já registrado foi enviado novamente com o mesmo código. O que deve acontecer?',['Baixar mais um kit','Cancelar a segunda operação','Somar a receita'],1,'A chave única evita a duplicação e a transação desfaz a segunda baixa.']]
+let i=0
+function exibir(){
+ const [texto,opcoes,certa,motivo]=banco[i]
+ el('pergunta').textContent=(i+1)+' / '+banco.length+' · '+texto
+ el('resultado').textContent=''
+ el('proxima').hidden=true
+ el('opcoes').replaceChildren(...opcoes.map((nome,j)=>{
+  const b=document.createElement('button')
+  b.textContent=nome
+  b.onclick=()=>{
+   for(const x of el('opcoes').children)x.setAttribute('aria-pressed',String(x===b))
+   el('resultado').textContent=(j===certa?'Acertou! ':'Revise a resposta. ')+motivo
+   el('proxima').hidden=j!==certa
+  }
+  return b
+ }))
+ el('proxima').textContent=i===banco.length-1?'Recomeçar':'Próxima questão'
+}
+el('proxima').onclick=()=>{i=(i+1)%banco.length;exibir()}
+exibir()
+</script></html>
